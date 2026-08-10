@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 
 const Login = () => {
   const [mobileNumber, setMobileNumber] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
   const navigate = useNavigate()
 
   const handleMobileChange = (e) => {
@@ -13,22 +16,52 @@ const Login = () => {
     }
   }
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (mobileNumber.length !== 10) {
       return
     }
 
-    navigate('/otp-verification', {
-      state: {
-        mobileNumber: mobileNumber,
-      },
-    })
+    try {
+      setLoading(true)
+      setError('')
+
+      const response = await fetch(
+        'http://localhost:5000/auth/send-otp',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            mobileNumber,
+          }),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        setError(data.message || 'Failed to send OTP')
+        return
+      }
+
+      navigate('/otp-verification', {
+        state: {
+          mobileNumber,
+        },
+      })
+    } catch (error) {
+      setError('Unable to connect to the server')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <div className="min-h-screen bg-[#f9f5ff] flex items-center justify-center px-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
-        <h1 className="text-3xl font-bold text-center text-[#7c3aed]">
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+      <div className="bg-white w-full max-w-md rounded-2xl shadow-sm p-8">
+
+        <h1 className="text-3xl font-bold text-center text-gray-900">
           Local Mart
         </h1>
 
@@ -56,18 +89,25 @@ const Login = () => {
           </div>
         </div>
 
+        {error && (
+          <p className="text-red-500 text-sm mt-3">
+            {error}
+          </p>
+        )}
+
         <button
           type="button"
           onClick={handleContinue}
-          disabled={mobileNumber.length !== 10}
+          disabled={mobileNumber.length !== 10 || loading}
           className={`w-full mt-6 py-3 rounded-xl font-semibold text-white transition ${
-            mobileNumber.length === 10
+            mobileNumber.length === 10 && !loading
               ? 'bg-[#7c3aed] hover:bg-[#6d28d9] cursor-pointer'
               : 'bg-gray-300 cursor-not-allowed'
           }`}
         >
-          Continue
+          {loading ? 'Sending OTP...' : 'Continue'}
         </button>
+
       </div>
     </div>
   )
